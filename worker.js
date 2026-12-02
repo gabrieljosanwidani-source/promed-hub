@@ -1504,10 +1504,42 @@ async function adminUpdateCourse(request, env, id) {
   const duplicate = await env.DB.prepare(duplicateSql).bind(name, semester, id, className, className).first();
   if (duplicate) return json({ message: 'Nama mata kuliah sudah digunakan pada kelas dan semester tersebut.' }, 409);
 
-  await env.DB.prepare(`
-    UPDATE pm_courses SET name=?,semester=?,lecturer=?,description=? WHERE id=?
-  `).bind(name, semester, lecturer, description, id).run();
-  await setContentClass(env, 'course', id, className);
+  const updatedAt = now();
+
+await env.DB.batch([
+  env.DB.prepare(`
+    UPDATE pm_courses
+    SET name=?, semester=?, lecturer=?, description=?
+    WHERE id=?
+  `).bind(name, semester, lecturer, description, id),
+
+  env.DB.prepare(`
+    UPDATE pm_materials SET course=?
+    WHERE course_id=?
+  `).bind(name, id),
+
+  env.DB.prepare(`
+    UPDATE pm_quizzes SET course=?
+    WHERE course_id=?
+  `).bind(name, id),
+
+  env.DB.prepare(`
+    UPDATE pm_assignments SET course=?
+    WHERE course_id=?
+  `).bind(name, id),
+
+  env.DB.prepare(`
+    DELETE FROM pm_class_content
+    WHERE content_type='course' AND content_id=?
+  `).bind(id),
+
+  env.DB.prepare(`
+    INSERT INTO pm_class_content
+      (content_type, content_id, class_name, created_at)
+    SELECT 'course', ?, ?, ?
+    WHERE ? <> 'Semua Kelas'
+  `).bind(id, className, updatedAt, className)
+]);
 
   return json({ ok: true, message: 'Mata kuliah berhasil diperbarui.' });
 }
