@@ -68,3 +68,7 @@ ON pm_admin_activity(admin_id, created_at);
 
 CREATE INDEX IF NOT EXISTS idx_pm_admin_activity_created
 ON pm_admin_activity(created_at);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_pm_admins_one_class_admin_per_class
+ON pm_admins(class_name)
+WHERE role = 'class_admin' AND class_name IS NOT NULL;

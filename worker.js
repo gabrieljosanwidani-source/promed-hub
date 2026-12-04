@@ -2282,6 +2282,19 @@ async function adminCreateClassAccount(request, env) {
   if (!PROMED_CLASSES.includes(className)) {
     return json({ message: 'Pilih satu kelas yang valid untuk Admin Kelas.' }, 400);
   }
+    // Setiap kelas hanya memiliki satu akun Admin bersama.
+  const existingClassAdmin = await env.DB.prepare(`
+    SELECT id, username
+    FROM pm_admins
+    WHERE role = 'class_admin' AND class_name = ?
+    LIMIT 1
+  `).bind(className).first();
+
+  if (existingClassAdmin) {
+    return json({
+      message: `Kelas ${className} sudah memiliki satu akun Admin bersama. Gunakan Reset Password jika ingin mengganti password akun tersebut.`
+    }, 409);
+  }
 
   const salt = await randomToken(16);
   const iterations = 310000;

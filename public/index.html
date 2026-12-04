@@ -2465,7 +2465,23 @@ body.admin .nav button.admin-only { display: flex; }
     <button class="btn admin-refresh-btn" onclick="refreshAdminData()">↻ Refresh Data</button>
   </div>
 
+<div class="card" id="adminAccountsManagementCard"
+     style="margin-top:15px;display:none">
+  <div class="section-head">
+    <div>
+      <h3>Manajemen Akun Admin</h3>
+      <p>Buat dan kelola satu akun Admin bersama untuk setiap kelas.</p>
+    </div>
+  </div>
 
+  <button class="btn soft" onclick="loadAdminAccounts()">
+    ↻ Refresh Akun
+  </button>
+
+  <div id="adminAccountsList" style="margin-top:12px">
+    Memuat data akun Admin...
+  </div>
+</div>
 <div class="card" id="classAccessManagementCard"
      style="margin-top:15px;display:none">
   <div class="section-head">
@@ -3085,6 +3101,237 @@ function classAccessLocalDate(value) {
   ).toISOString().slice(0, 16);
 }
 
+async function loadAdminAccounts() {
+  if (S.admin?.admin_role !== 'super_admin') return;
+
+  const list = $('adminAccountsList');
+  if (!list) return;
+
+  list.innerHTML = '<div class="empty">Memuat akun Admin...</div>';
+
+  try {
+    const result = await api('/api/admin/accounts');
+    const accounts = (result.items || []).filter(
+      item => item.role === 'class_admin'
+    );
+
+    list.innerHTML = PROMED_CLASSES.map(className => {
+      const account = accounts.find(
+        item => item.class_name === className
+      );
+
+      if (!account) {
+        return `
+          <div style="padding:14px;margin-bottom:10px;border:1px solid #ddd;border-radius:10px">
+            <strong>Kelas ${esc(className)}</strong>
+            <p>Belum ada akun Admin.</p>
+            <button class="btn primary"
+              onclick="openAdminAccountEditor('${esc(className)}')">
+              Buat Akun
+            </button>
+          </div>
+        `;
+      }
+
+      const isActive = Number(account.is_active) === 1;
+
+      return `
+        <div style="padding:14px;margin-bottom:10px;border:1px solid #ddd;border-radius:10px">
+          <strong>Kelas ${esc(className)}</strong>
+          <p style="margin:8px 0">
+            Username: <strong>${esc(account.username)}</strong><br>
+            Nama Admin: ${esc(account.display_name)}<br>
+            Status:
+            <span class="badge ${isActive ? 'green' : 'orange'}">
+              ${isActive ? 'Aktif' : 'Nonaktif'}
+            </span>
+          </p>
+
+          <button class="btn soft"
+            onclick="openAdminAccountPasswordReset(${Number(account.id)}, '${esc(account.username)}')">
+            Reset Password
+          </button>
+
+          <button class="btn ${isActive ? 'danger' : 'primary'}"
+            onclick="toggleAdminAccountActive(${Number(account.id)}, ${isActive ? 0 : 1})">
+            ${isActive ? 'Nonaktifkan' : 'Aktifkan'}
+          </button>
+        </div>
+      `;
+    }).join('');
+
+  } catch (error) {
+    list.innerHTML = `
+      <div class="note">${esc(error.message)}</div>
+    `;
+  }
+}
+
+function openAdminAccountEditor(className) {
+  if (S.admin?.admin_role !== 'super_admin') return;
+
+  $('modalTitle').textContent = `Buat Akun Admin ${className}`;
+  $('modalDesc').textContent =
+    'Buat satu akun bersama yang dapat digunakan oleh anggota Admin kelas tersebut.';
+
+  $('modalBody').innerHTML = `
+    <div class="field">
+      <label>Username</label>
+      <input id="newClassAdminUsername"
+        type="text" minlength="3" maxlength="32"
+        placeholder="Contoh: admin26a" required>
+    </div>
+
+    <div class="field">
+      <label>Nama Tampilan</label>
+      <input id="newClassAdminName"
+        type="text" minlength="2" maxlength="80"
+        value="Admin Kelas ${esc(className)}" required>
+    </div>
+
+    <div class="field">
+      <label>Password Awal</label>
+      <input id="newClassAdminPassword"
+        type="password" minlength="12" maxlength="128"
+        placeholder="Minimal 12 karakter" required>
+    </div>
+
+    <div class="field">
+      <label>Konfirmasi Password</label>
+      <input id="newClassAdminConfirmPassword"
+        type="password" minlength="12" maxlength="128"
+        placeholder="Masukkan ulang password" required>
+    </div>
+
+    <p class="note">
+      Setelah login pertama, Admin kelas wajib mengganti password.
+    </p>
+  `;
+
+  const saveButton = $('modalSave');
+  saveButton.textContent = 'Buat Akun';
+  saveButton.onclick = () => saveAdminClassAccount(className);
+
+  openModal();
+}
+
+async function saveAdminClassAccount(className) {
+  const username = $('newClassAdminUsername').value.trim();
+  const displayName = $('newClassAdminName').value.trim();
+  const password = $('newClassAdminPassword').value;
+  const confirmPassword = $('newClassAdminConfirmPassword').value;
+
+  if (password !== confirmPassword) {
+    return alert('Konfirmasi password tidak sama.');
+  }
+
+  const saveButton = $('modalSave');
+  saveButton.disabled = true;
+
+  try {
+    const result = await api('/api/admin/accounts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username,
+        display_name: displayName,
+        password,
+        class_name: className
+      })
+    });
+
+    closeModal();
+    alert(result.message || 'Akun Admin berhasil dibuat.');
+    await loadAdminAccounts();
+
+  } catch (error) {
+    alert(error.message);
+  } finally {
+    saveButton.disabled = false;
+  }
+}
+
+async function toggleAdminAccountActive(id, active) {
+  const action = active ? 'mengaktifkan' : 'menonaktifkan';
+
+  if (!confirm(`Yakin ingin ${action} akun Admin ini?`)) return;
+
+  try {
+    const result = await api(`/api/admin/accounts/${id}/active`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ is_active: Boolean(active) })
+    });
+
+    alert(result.message || 'Status akun berhasil diperbarui.');
+    await loadAdminAccounts();
+
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+function openAdminAccountPasswordReset(id, username) {
+  if (S.admin?.admin_role !== 'super_admin') return;
+
+  $('modalTitle').textContent = 'Reset Password Admin';
+  $('modalDesc').textContent =
+    `Atur password baru untuk akun ${username}. Semua sesi login akun ini akan dikeluarkan.`;
+
+  $('modalBody').innerHTML = `
+    <div class="field">
+      <label>Password Baru</label>
+      <input id="resetClassAdminPassword"
+        type="password" minlength="12" maxlength="128"
+        placeholder="Minimal 12 karakter" required>
+    </div>
+
+    <div class="field">
+      <label>Konfirmasi Password Baru</label>
+      <input id="resetClassAdminConfirmPassword"
+        type="password" minlength="12" maxlength="128"
+        placeholder="Masukkan ulang password" required>
+    </div>
+  `;
+
+  const saveButton = $('modalSave');
+  saveButton.textContent = 'Simpan Password';
+  saveButton.onclick = () => saveAdminAccountPassword(id);
+
+  openModal();
+}
+
+async function saveAdminAccountPassword(id) {
+  const password = $('resetClassAdminPassword').value;
+  const confirmPassword = $('resetClassAdminConfirmPassword').value;
+
+  if (password !== confirmPassword) {
+    return alert('Konfirmasi password tidak sama.');
+  }
+
+  const saveButton = $('modalSave');
+  saveButton.disabled = true;
+
+  try {
+    const result = await api(
+      `/api/admin/accounts/${id}/reset-password`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password })
+      }
+    );
+
+    closeModal();
+    alert(result.message || 'Password berhasil direset.');
+    await loadAdminAccounts();
+
+  } catch (error) {
+    alert(error.message);
+  } finally {
+    saveButton.disabled = false;
+  }
+}
 async function loadClassAccessCodes() {
   if (S.admin?.admin_role !== 'super_admin') return;
 
@@ -3454,16 +3701,31 @@ if (!adminSession) {
   $('adminLogoutBtn').style.display = adminSession ? 'inline-flex' : 'none';
   const adminNav = document.querySelector('[data-view="admin"]');
   if (adminNav) adminNav.style.display = adminSession ? 'flex' : 'none';
-  const classAccessCard = $('classAccessManagementCard');
+
+const adminAccountsCard = $('adminAccountsManagementCard');
+const classAccessCard = $('classAccessManagementCard');
+
 const superAdminSession =
   adminSession && S.admin?.admin_role === 'super_admin';
 
-if (classAccessCard) {
-  classAccessCard.style.display = superAdminSession ? 'block' : 'none';
+// Manajemen Akun Admin
+if (adminAccountsCard) {
+  adminAccountsCard.style.display =
+    superAdminSession ? 'block' : 'none';
 }
 
+// Manajemen Kode Akses Kelas
+if (classAccessCard) {
+  classAccessCard.style.display =
+    superAdminSession ? 'block' : 'none';
+}
+
+// Muat kedua data secara bersamaan
 if (superAdminSession) {
-  await loadClassAccessCodes();
+  await Promise.all([
+    loadAdminAccounts(),
+    loadClassAccessCodes()
+  ]);
 }
 
   updateActiveClassButton();
