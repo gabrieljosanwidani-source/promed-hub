@@ -303,7 +303,10 @@ function validClassName(value) {
 function classScopeSql(type, alias, filter) {
   if (filter === null) return '';
   const noMapping = `NOT EXISTS (SELECT 1 FROM pm_class_content cc WHERE cc.content_type='${type}' AND cc.content_id=${alias}.id)`;
-  if (filter === '__NO_CLASS__') return ` AND ${noMapping}`;
+  if (filter === '__NO_CLASS__') {
+  if (type === 'announcement') return ` AND ${noMapping}`;
+  return ' AND 1=0';
+}
   return ` AND (${noMapping} OR EXISTS (SELECT 1 FROM pm_class_content cc WHERE cc.content_type='${type}' AND cc.content_id=${alias}.id AND cc.class_name=?))`;
 }
 
@@ -390,15 +393,16 @@ async function canViewClassContent(env, request, type, id) {
   // Kompatibilitas Admin Key lama sebelum Super Admin dibuat.
   if (await isAdmin(request, env)) return true;
 
-  // Konten bersama (Semua Kelas) tetap dapat dilihat mahasiswa.
-  if (!row) return true;
+ // Mahasiswa wajib mengaktifkan akses kelas sebelum membuka file.
+const studentAccess = await getStudentClassAccess(request, env);
 
-  // Konten khusus kelas wajib memiliki sesi akses yang valid.
-  const studentAccess = await getStudentClassAccess(request, env);
+if (!studentAccess) return false;
 
-  if (!studentAccess) return false;
+// Konten tanpa pemetaan dianggap bersama,
+// tetapi tetap memerlukan sesi akses kelas yang valid.
+if (!row) return true;
 
-  return studentAccess.class_name === row.class_name;
+return studentAccess.class_name === row.class_name;
 }
 
 
