@@ -265,7 +265,7 @@ async function logoutStudentClassAccess(request, env) {
 }
 
 
-  async function passwordHash(value, salt, iterations = 310000) {
+  async function passwordHash(value, salt, iterations = 100000) {
   const key = await crypto.subtle.importKey(
     'raw',
     new TextEncoder().encode(String(value)),
@@ -292,6 +292,41 @@ async function logoutStudentClassAccess(request, env) {
 const GITHUB_OWNER = 'gabrieljosanwidani-source';
 const GITHUB_REPO = 'promed-files';
 const GITHUB_BRANCH = 'main';
+
+function githubUrl(path) {
+  const cleanPath = String(path || '').replace(/^\/+/, '');
+  if (!cleanPath) throw new Error('Lokasi file GitHub kosong.');
+
+  const encodedPath = cleanPath.split('/')
+    .map(segment => encodeURIComponent(segment))
+    .join('/');
+
+  return `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${encodedPath}`;
+}
+
+function githubHeaders(env) {
+  if (!env.GITHUB_TOKEN) {
+    throw new Error('GITHUB_TOKEN belum dipasang di Cloudflare.');
+  }
+
+  return {
+    Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+    Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28'
+  };
+}
+
+function bytesToBase64(bytes) {
+  const chunkSize = 0x6000;
+  let result = '';
+
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    const chunk = bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length));
+    result += btoa(String.fromCharCode(...chunk));
+  }
+
+  return result;
+}
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const PROMED_CLASSES = ['26 A', '26 B', '25 A', '25 B'];
 const CLASS_CONTENT_TYPES = ['course', 'material', 'quiz', 'assignment', 'template', 'announcement'];
@@ -707,7 +742,7 @@ async function bootstrapSuperAdmin(request, env) {
   }
 
   const salt = await randomToken(16);
-  const iterations = 310000;
+  const iterations = 100000;
   const hash = await passwordHash(password, salt, iterations);
   const timestamp = now();
 
