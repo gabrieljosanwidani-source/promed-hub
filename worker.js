@@ -2332,7 +2332,7 @@ async function adminCreateClassAccount(request, env) {
   }
 
   const salt = await randomToken(16);
-  const iterations = 310000;
+  const iterations = 100000;
   const hash = await passwordHash(password, salt, iterations);
   try {
     const result = await env.DB.prepare(`
