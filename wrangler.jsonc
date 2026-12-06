@@ -16,4 +16,14 @@
       "database_id": "7b8739bc-286a-480c-8166-75c6491e2864"
     }
   ]
+,
+"previews": {
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "kuis-database-preview",
+      "database_id": "e5149e9b-135a-4360-a01a-a566a6f7283e"
+    }
+  ]
+}
 }
