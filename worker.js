@@ -296,6 +296,40 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const PROMED_CLASSES = ['26 A', '26 B', '25 A', '25 B'];
 const CLASS_CONTENT_TYPES = ['course', 'material', 'quiz', 'assignment', 'template', 'announcement'];
 
+function githubUrl(path) {
+  const cleanPath = String(path || '').replace(/^\/+/, '');
+  if (!cleanPath) throw new Error('Lokasi file GitHub kosong.');
+
+  const encodedPath = cleanPath.split('/')
+    .map(segment => encodeURIComponent(segment))
+    .join('/');
+
+  return `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${encodedPath}`;
+}
+
+function githubHeaders(env) {
+  if (!env.GITHUB_TOKEN) {
+    throw new Error('GITHUB_TOKEN belum dipasang di Cloudflare.');
+  }
+
+  return {
+    Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+    Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28'
+  };
+}
+
+function bytesToBase64(bytes) {
+  const chunkSize = 0x6000;
+  let result = '';
+
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    const chunk = bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length));
+    result += btoa(String.fromCharCode(...chunk));
+  }
+
+  return result;
+}
 function validClassName(value) {
   return value === 'Semua Kelas' || PROMED_CLASSES.includes(String(value || '').trim());
 }
