@@ -125,3 +125,4 @@ dilakukan langsung di Admin Panel, tidak perlu mengedit `worker.js`.
 ## Hubungan dengan web kuis lama
 
 Paket ini dibuat sebagai Worker terpisah supaya situs kuis `kuis-komunikasi-massa` yang sudah berjalan tidak perlu dirusak. Setelah ProMed Hub stabil, kuis lama bisa dipindahkan bertahap ke menu Kuis ProMed Hub.
+Preview build trigger
