@@ -2405,7 +2405,7 @@ async function adminResetAccountPassword(request, env, id) {
   }
 
   const salt = await randomToken(16);
-  const iterations = 310000;
+  const iterations = 100000;
   const hash = await passwordHash(password, salt, iterations);
   await env.DB.prepare(`
     UPDATE pm_admins
@@ -2447,7 +2447,7 @@ async function adminChangeOwnPassword(request, env) {
   }
 
   const salt = await randomToken(16);
-  const iterations = 310000;
+  const iterations = 100000;
   const hash = await passwordHash(newPassword, salt, iterations);
   await env.DB.prepare(`
     UPDATE pm_admins
