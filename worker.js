@@ -465,15 +465,19 @@ async function githubUpload(env, path, file, message) {
     })
   });
 
-  const result = await response.json().catch(() => ({}));
+  const raw = await response.text();
+let result = {};
 
-  if (!response.ok) {
-    throw new Error(
-      result.message || `GitHub upload gagal (${response.status})`
-    );
-  }
+try {
+  result = JSON.parse(raw);
+} catch {}
 
-  return result;
+if (!response.ok) {
+  const detail = result.message || raw.slice(0, 500) || 'No response body';
+  throw new Error(`GitHub upload gagal (${response.status}): ${detail}`);
+}
+
+return result;
 }
 
 async function githubDelete(env, path) {
