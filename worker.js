@@ -265,7 +265,7 @@ async function logoutStudentClassAccess(request, env) {
 }
 
 
-  async function passwordHash(value, salt, iterations = 310000) {
+  async function passwordHash(value, salt, iterations = 100000) {
   const key = await crypto.subtle.importKey(
     'raw',
     new TextEncoder().encode(String(value)),
@@ -707,7 +707,7 @@ async function bootstrapSuperAdmin(request, env) {
   }
 
   const salt = await randomToken(16);
-  const iterations = 310000;
+  const iterations = 100000;
   const hash = await passwordHash(password, salt, iterations);
   const timestamp = now();
 
@@ -2297,7 +2297,7 @@ async function adminCreateClassAccount(request, env) {
   }
 
   const salt = await randomToken(16);
-  const iterations = 310000;
+  const iterations = 100000;
   const hash = await passwordHash(password, salt, iterations);
   try {
     const result = await env.DB.prepare(`
@@ -2370,7 +2370,7 @@ async function adminResetAccountPassword(request, env, id) {
   }
 
   const salt = await randomToken(16);
-  const iterations = 310000;
+  const iterations = 100000;
   const hash = await passwordHash(password, salt, iterations);
   await env.DB.prepare(`
     UPDATE pm_admins
@@ -2412,7 +2412,7 @@ async function adminChangeOwnPassword(request, env) {
   }
 
   const salt = await randomToken(16);
-  const iterations = 310000;
+  const iterations = 100000;
   const hash = await passwordHash(newPassword, salt, iterations);
   await env.DB.prepare(`
     UPDATE pm_admins
