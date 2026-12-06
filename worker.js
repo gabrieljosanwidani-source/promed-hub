@@ -315,10 +315,10 @@ function githubHeaders(env) {
   return {
     Authorization: `Bearer ${env.GITHUB_TOKEN}`,
     Accept: 'application/vnd.github+json',
-    'X-GitHub-Api-Version': '2022-11-28'
+    'X-GitHub-Api-Version': '2022-11-28',
+    'User-Agent': 'ProMed-Hub-Worker'
   };
 }
-
 function bytesToBase64(bytes) {
   const chunkSize = 0x6000;
   let result = '';
